@@ -1,0 +1,10 @@
+[
+  { "resource": "order-service",    "resourceMode": 0, "grade": 1, "count": 200, "intervalSec": 1 },
+  { "resource": "dispatch-service", "resourceMode": 0, "grade": 1, "count": 200, "intervalSec": 1 },
+  { "resource": "order_create",  "resourceMode": 1, "grade": 1, "count": 5, "intervalSec": 1,
+    "paramItem": { "parseStrategy": 2, "fieldName": "X-User-Id" } },
+  { "resource": "seckill_buy",   "resourceMode": 1, "grade": 1, "count": 2, "intervalSec": 1,
+    "paramItem": { "parseStrategy": 2, "fieldName": "X-User-Id" } },
+  { "resource": "dispatch_grab", "resourceMode": 1, "grade": 1, "count": 3, "intervalSec": 1,
+    "paramItem": { "parseStrategy": 2, "fieldName": "X-User-Id" } }
+]

@@ -1,0 +1,127 @@
+server:
+  port: 8082
+  # 优雅停机：收到停止信号后不再接新请求，手上的请求处理完再退出（最多等 spring.lifecycle.timeout-per-shutdown-phase）
+  shutdown: graceful
+  # 经网关转发时，Swagger 生成的接口地址带上 /merchant-service 前缀，方便在聚合文档里直接调试
+  forward-headers-strategy: framework
+
+spring:
+  lifecycle:
+    # 每个停机阶段最多等多久：超过就不等了，强制退出
+    timeout-per-shutdown-phase: 30s
+  application:
+    name: merchant-service
+  profiles:
+    active: dev
+  config:
+    import:
+      - optional:nacos:common.yaml
+      - optional:nacos:${spring.application.name}.yaml
+  cloud:
+    nacos:
+      server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+      # 默认留空 = 不登录。本机 Nacos 关了鉴权，登录接口直接返回 403；配了用户名的话客户端会每隔几秒去登录一次、每次刷一行 ERROR。
+      # 生产开鉴权后用环境变量 NACOS_USERNAME / NACOS_PASSWORD 传账号（下面 Sentinel 数据源同理）
+      username: ${NACOS_USERNAME:}
+      password: ${NACOS_PASSWORD:}
+      discovery:
+        namespace: ${NACOS_NAMESPACE:}
+        group: DELIVERY_GROUP
+        # 停机时先下线：SCA 的 NacosGracefulShutdownDelegate 监听容器关闭事件（早于 Web 服务器停机），
+        # 先从 Nacos 注销本实例，再等这么久（毫秒）才开始优雅停 Tomcat/Netty。等待期间照常处理请求，
+        # 调用方的负载均衡缓存（spring.cloud.loadbalancer.cache.ttl: 5s）过期后就不会再发请求过来。要大于调用方的缓存时间
+        graceful-shutdown-wait-time: 6000
+      config:
+        namespace: ${NACOS_NAMESPACE:}
+        group: DELIVERY_GROUP
+        file-extension: yaml
+    sentinel:
+      transport:
+        dashboard: ${SENTINEL_DASHBOARD:127.0.0.1:8858}
+      eager: false
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:3306/delivery_merchant?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USERNAME:root}
+    password: ${MYSQL_PASSWORD:1234}
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: 6379
+      database: 0
+  rabbitmq:
+    host: ${RABBITMQ_HOST:127.0.0.1}
+    port: 5672
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    virtual-host: /
+    # 生产者确认：消息到达交换机回调 + 路由不到队列回退
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        # 消费者手动 ACK
+        acknowledge-mode: manual
+        prefetch: 10
+        retry:
+          enabled: false
+
+mybatis-plus:
+  mapper-locations: classpath*:mapper/**/*.xml
+  type-aliases-package: com.delivery.merchant.entity
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      id-type: assign_id
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+  packages-to-scan: com.delivery.merchant.controller
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+logging:
+  config: classpath:logback-delivery.xml
+  level:
+    com.delivery: debug
+
+# 作为调用方（预扣兜底任务调 order-service 6.3.3）
+spring.cloud.openfeign:
+  client:
+    config:
+      default:
+        connect-timeout: 2000
+        read-timeout: 5000
+        logger-level: basic
+
+# Feign 调用接入 Sentinel（fallbackFactory 才会生效，order-service 不可用时抛 503，兜底任务下一轮再试）
+feign:
+  sentinel:
+    enabled: true
+
+# 关掉 LoadBalancer 自动重试：spring-rabbit 带进了 spring-retry，默认会给 GET 重试一次（见开发文档 14.5）
+spring.cloud.loadbalancer.retry.enabled: false
+# 负载均衡缓存 5 秒刷新，要比对方的 graceful-shutdown-wait-time（6s）短（开发文档 21.3）
+spring.cloud.loadbalancer.cache.ttl: 5s
+
+# 服务间调用凭证（开发文档 9.7）：6 个服务必须一致；生产用环境变量 INTERNAL_TOKEN 覆盖
+delivery:
+  internal-auth:
+    token: ${INTERNAL_TOKEN:delivery-dev-internal-token-please-change}

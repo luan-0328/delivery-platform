@@ -1,0 +1,12 @@
+# Nacos 配置中心：dispatch-service（DELIVERY_GROUP / public），改完执行 nacos-config\publish.ps1，服务不用重启
+# 这里的值覆盖本地 application.yml 的同名配置；Nacos 上删掉某项就回到本地默认值
+#
+# 不要放 round-timeout-seconds：每轮等多久是 dispatch.delay.queue 的 TTL，启动时就定死了
+delivery:
+  dispatch:
+    # 各轮搜索半径（米），第 N 轮起一直用最后一个。新建的派单任务、下一次扩圈都按新值
+    radius-rounds: 3000,5000
+    # 最多派几轮，下一次轮次超时判断就按新值
+    max-rounds: 10
+    # 每轮最多推送骑手数
+    notify-limit: 10

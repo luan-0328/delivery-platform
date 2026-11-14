@@ -1,0 +1,8 @@
+[
+  { "resource": "POST:http://order-service/internal/order/{orderId}/assign-rider",
+    "grade": 0, "count": 1000, "slowRatioThreshold": 0.5, "minRequestAmount": 5, "statIntervalMs": 10000, "timeWindow": 10 },
+  { "resource": "POST:http://order-service/internal/order/{orderId}/assign-rider",
+    "grade": 1, "count": 0.5, "minRequestAmount": 5, "statIntervalMs": 10000, "timeWindow": 10 },
+  { "resource": "GET:http://rider-service/internal/rider/nearby",
+    "grade": 1, "count": 0.5, "minRequestAmount": 5, "statIntervalMs": 10000, "timeWindow": 10 }
+]

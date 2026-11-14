@@ -1,0 +1,161 @@
+server:
+  port: 8085
+  # 优雅停机：收到停止信号后不再接新请求，手上的请求处理完再退出（最多等 spring.lifecycle.timeout-per-shutdown-phase）
+  shutdown: graceful
+  # 经网关转发时，Swagger 生成的接口地址带上 /dispatch-service 前缀，方便在聚合文档里直接调试
+  forward-headers-strategy: framework
+
+spring:
+  lifecycle:
+    # 每个停机阶段最多等多久：超过就不等了，强制退出
+    timeout-per-shutdown-phase: 30s
+  application:
+    name: dispatch-service
+  profiles:
+    active: dev
+  config:
+    import:
+      - optional:nacos:common.yaml
+      - optional:nacos:${spring.application.name}.yaml
+  cloud:
+    nacos:
+      server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+      # 默认留空 = 不登录。本机 Nacos 关了鉴权，登录接口直接返回 403；配了用户名的话客户端会每隔几秒去登录一次、每次刷一行 ERROR。
+      # 生产开鉴权后用环境变量 NACOS_USERNAME / NACOS_PASSWORD 传账号（下面 Sentinel 数据源同理）
+      username: ${NACOS_USERNAME:}
+      password: ${NACOS_PASSWORD:}
+      discovery:
+        namespace: ${NACOS_NAMESPACE:}
+        group: DELIVERY_GROUP
+        # 停机时先下线：SCA 的 NacosGracefulShutdownDelegate 监听容器关闭事件（早于 Web 服务器停机），
+        # 先从 Nacos 注销本实例，再等这么久（毫秒）才开始优雅停 Tomcat/Netty。等待期间照常处理请求，
+        # 调用方的负载均衡缓存（spring.cloud.loadbalancer.cache.ttl: 5s）过期后就不会再发请求过来。要大于调用方的缓存时间
+        graceful-shutdown-wait-time: 6000
+      config:
+        namespace: ${NACOS_NAMESPACE:}
+        group: DELIVERY_GROUP
+        file-extension: yaml
+    sentinel:
+      transport:
+        dashboard: ${SENTINEL_DASHBOARD:127.0.0.1:8858}
+      eager: false
+      # 规则不写在这里：yml 只告诉客户端去 Nacos 哪个配置里读规则，规则本身是 Nacos 里的 JSON（sentinel-rules/ 目录有原件）
+      datasource:
+        flow:
+          nacos:
+            server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+            username: ${NACOS_USERNAME:}
+            password: ${NACOS_PASSWORD:}
+            namespace: ${NACOS_NAMESPACE:}
+            data-id: ${spring.application.name}-flow-rules
+            group-id: SENTINEL_GROUP
+            data-type: json
+            rule-type: flow
+        degrade:
+          nacos:
+            server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+            username: ${NACOS_USERNAME:}
+            password: ${NACOS_PASSWORD:}
+            namespace: ${NACOS_NAMESPACE:}
+            data-id: ${spring.application.name}-degrade-rules
+            group-id: SENTINEL_GROUP
+            data-type: json
+            rule-type: degrade
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:3306/delivery_dispatch?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USERNAME:root}
+    password: ${MYSQL_PASSWORD:1234}
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: 6379
+      database: 0
+  rabbitmq:
+    host: ${RABBITMQ_HOST:127.0.0.1}
+    port: 5672
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    virtual-host: /
+    # 生产者确认：消息到达交换机回调 + 路由不到队列回退
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        # 消费者手动 ACK
+        acknowledge-mode: manual
+        prefetch: 10
+        retry:
+          enabled: false
+
+mybatis-plus:
+  mapper-locations: classpath*:mapper/**/*.xml
+  type-aliases-package: com.delivery.dispatch.entity
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      id-type: assign_id
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+spring.cloud.openfeign:
+  client:
+    config:
+      default:
+        connect-timeout: 2000
+        read-timeout: 5000
+        logger-level: basic
+
+# Feign 调用接入 Sentinel 熔断降级（fallback / fallbackFactory 才会生效）
+feign:
+  sentinel:
+    enabled: true
+
+# 关掉 LoadBalancer 自动重试：spring-rabbit 把 spring-retry 带进了 classpath，LoadBalancer 看到它就默认给 GET 重试一次，
+# 单实例时重试还是打到同一个卡死的实例，一次调用要等 2 × read-timeout（实测 10s）。失败交给 Sentinel 熔断 + fallback 处理
+spring.cloud.loadbalancer.retry.enabled: false
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+  packages-to-scan: com.delivery.dispatch.controller
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+logging:
+  config: classpath:logback-delivery.xml
+  level:
+    com.delivery: debug
+
+# 派单业务配置
+# 可热改的参数在 Nacos（nacos-config/dispatch-service.yaml）里覆盖这里的值，这里是 Nacos 没配时的默认值
+delivery:
+  # 服务间调用凭证（开发文档 9.7）：6 个服务必须一致；生产用环境变量 INTERNAL_TOKEN 覆盖
+  internal-auth:
+    token: ${INTERNAL_TOKEN:delivery-dev-internal-token-please-change}
+  dispatch:
+    # 每轮等待抢单时间（秒）；改了以后要去 RabbitMQ 控制台删掉 dispatch.delay.queue
+    round-timeout-seconds: 120
+    # 第 1、2 轮的搜索半径（米），第 3 轮起一直用最后一个，所以最大半径是 5km（接口文档 5.5）
+    radius-rounds: 3000,5000
+    # 最多派几轮，超过就把任务标为超时、等人工处理（10 轮 × 2 分钟 ≈ 20 分钟）
+    max-rounds: 10
+    # 每轮最多推送骑手数
+    notify-limit: 10
+
+# 本服务作为调用方：负载均衡缓存的实例列表多久刷新一次（默认 35s）。
+# 太长的话，别的服务已经从 Nacos 下线了，这里还会往它身上发请求。要比对方的 graceful-shutdown-wait-time（6s）短
+spring.cloud.loadbalancer.cache.ttl: 5s

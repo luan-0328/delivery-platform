@@ -1,0 +1,4 @@
+[
+  { "resource": "createOrder", "grade": 1, "count": 50, "controlBehavior": 2, "maxQueueingTimeMs": 500 },
+  { "resource": "seckillBuy",  "grade": 1, "count": 1000, "controlBehavior": 0 }
+]

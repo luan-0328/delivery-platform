@@ -1,0 +1,167 @@
+server:
+  port: 8080
+  # 优雅停机：收到停止信号后不再接新请求，手上的请求处理完再退出（最多等 spring.lifecycle.timeout-per-shutdown-phase）
+  shutdown: graceful
+
+spring:
+  lifecycle:
+    # 每个停机阶段最多等多久：超过就不等了，强制退出
+    timeout-per-shutdown-phase: 30s
+  application:
+    name: gateway-service
+  profiles:
+    active: dev
+  config:
+    import:
+      - optional:nacos:${spring.application.name}.yaml
+  # 查 token 黑名单（退出登录），必须和 user-service 连同一个 Redis、同一个 database
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: 6379
+      database: 0
+  cloud:
+    nacos:
+      server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+      # 默认留空 = 不登录。本机 Nacos 关了鉴权，登录接口直接返回 403；配了用户名的话客户端会每隔几秒去登录一次、每次刷一行 ERROR。
+      # 生产开鉴权后用环境变量 NACOS_USERNAME / NACOS_PASSWORD 传账号（下面 Sentinel 数据源同理）
+      username: ${NACOS_USERNAME:}
+      password: ${NACOS_PASSWORD:}
+      discovery:
+        namespace: ${NACOS_NAMESPACE:}
+        group: DELIVERY_GROUP
+        # 停机时先下线：SCA 的 NacosGracefulShutdownDelegate 监听容器关闭事件（早于 Web 服务器停机），
+        # 先从 Nacos 注销本实例，再等这么久（毫秒）才开始优雅停 Tomcat/Netty。等待期间照常处理请求，
+        # 调用方的负载均衡缓存（spring.cloud.loadbalancer.cache.ttl: 5s）过期后就不会再发请求过来。要大于调用方的缓存时间
+        graceful-shutdown-wait-time: 6000
+      config:
+        namespace: ${NACOS_NAMESPACE:}
+        group: DELIVERY_GROUP
+        file-extension: yaml
+    sentinel:
+      transport:
+        dashboard: ${SENTINEL_DASHBOARD:127.0.0.1:8858}
+      eager: true
+      scg:
+        # Sentinel 网关过滤器默认 order = Integer.MIN_VALUE，会排在 AuthGlobalFilter(-100) 前面，
+        # 那时 X-User-Id 还是客户端自己带的（可伪造），按用户限流就失效了。改成 -50：鉴权之后、路由转发之前
+        order: -50
+      # 规则不写在这里：yml 只告诉客户端去 Nacos 哪个配置里读规则，规则本身是 Nacos 里的 JSON（sentinel-rules/ 目录有原件）
+      datasource:
+        gw-flow:
+          nacos:
+            server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+            username: ${NACOS_USERNAME:}
+            password: ${NACOS_PASSWORD:}
+            namespace: ${NACOS_NAMESPACE:}
+            data-id: ${spring.application.name}-gw-flow-rules
+            group-id: SENTINEL_GROUP
+            data-type: json
+            rule-type: gw-flow
+        gw-api:
+          nacos:
+            server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+            username: ${NACOS_USERNAME:}
+            password: ${NACOS_PASSWORD:}
+            namespace: ${NACOS_NAMESPACE:}
+            data-id: ${spring.application.name}-gw-api-rules
+            group-id: SENTINEL_GROUP
+            data-type: json
+            rule-type: gw-api-group
+    gateway:
+      server:
+        webflux:
+          # 网关 → 下游服务的超时。默认 response-timeout 没有值 = 无限等：下游卡死时网关连接一直挂着，最后把网关拖垮
+          httpclient:
+            # 建连接超时（毫秒）：实例挂了、端口没开，2 秒内就失败
+            connect-timeout: 2000
+            # 等响应超时：要大于下游最慢的正常链路（下单 = 地址 + 校验商户 + 扣库存，Feign 读超时各 5s）。
+            # 超时后网关返回 503，下游可能还在执行，所以写接口都要幂等（下单靠 requestId 唯一索引）
+            response-timeout: 10s
+          # 统一路由规则：/{服务名}/** -> lb://{服务名}，去掉第一段前缀后转发
+          routes:
+            - id: user-service
+              uri: lb://user-service
+              predicates:
+                - Path=/user-service/**
+              filters:
+                - StripPrefix=1
+            - id: merchant-service
+              uri: lb://merchant-service
+              predicates:
+                - Path=/merchant-service/**
+              filters:
+                - StripPrefix=1
+            - id: order-service
+              uri: lb://order-service
+              predicates:
+                - Path=/order-service/**
+              filters:
+                - StripPrefix=1
+            - id: rider-service
+              uri: lb://rider-service
+              predicates:
+                - Path=/rider-service/**
+              filters:
+                - StripPrefix=1
+            - id: dispatch-service
+              uri: lb://dispatch-service
+              predicates:
+                - Path=/dispatch-service/**
+              filters:
+                - StripPrefix=1
+
+# 网关自定义配置（JWT、白名单），由 gateway-service 的配置类读取
+delivery:
+  # 服务间调用凭证（开发文档 9.7）：6 个服务必须一致；生产用环境变量 INTERNAL_TOKEN 覆盖
+  internal-auth:
+    token: ${INTERNAL_TOKEN:delivery-dev-internal-token-please-change}
+  jwt:
+    # 开发环境密钥，至少 32 字节；生产放到 Nacos 并替换
+    secret: ${JWT_SECRET:delivery-platform-dev-secret-key-please-change-0123456789}
+    expire-minutes: 1440
+  auth:
+    whitelist:
+      - /user-service/auth/login
+      - /user-service/auth/register
+      - /*/v3/api-docs/**
+      - /v3/api-docs/**
+      - /swagger-ui/**
+      - /swagger-ui.html
+      - /webjars/**
+    # 内部接口只允许服务间 Feign 调用，网关直接拒绝
+    deny:
+      - /*/internal/**
+
+# 聚合文档入口：http://localhost:8080/swagger-ui.html
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    urls:
+      - name: user-service
+        url: /user-service/v3/api-docs
+      - name: merchant-service
+        url: /merchant-service/v3/api-docs
+      - name: order-service
+        url: /order-service/v3/api-docs
+      - name: rider-service
+        url: /rider-service/v3/api-docs
+      - name: dispatch-service
+        url: /dispatch-service/v3/api-docs
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # 不暴露 gateway 端点：它支持 POST 新增/刷新路由，而 actuator 请求不经过 AuthGlobalFilter
+        include: health,info,prometheus
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+logging:
+  config: classpath:logback-delivery.xml
+
+# 本服务作为调用方：负载均衡缓存的实例列表多久刷新一次（默认 35s）。
+# 太长的话，别的服务已经从 Nacos 下线了，这里还会往它身上发请求。要比对方的 graceful-shutdown-wait-time（6s）短
+spring.cloud.loadbalancer.cache.ttl: 5s

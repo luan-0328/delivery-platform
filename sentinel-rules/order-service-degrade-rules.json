@@ -1,0 +1,12 @@
+[
+  { "resource": "GET:http://merchant-service/internal/merchant/{merchantId}/check",
+    "grade": 0, "count": 1000, "slowRatioThreshold": 0.5, "minRequestAmount": 5, "statIntervalMs": 10000, "timeWindow": 10 },
+  { "resource": "GET:http://merchant-service/internal/merchant/{merchantId}/check",
+    "grade": 1, "count": 0.5, "minRequestAmount": 5, "statIntervalMs": 10000, "timeWindow": 10 },
+  { "resource": "POST:http://merchant-service/internal/stock/try",
+    "grade": 0, "count": 1000, "slowRatioThreshold": 0.5, "minRequestAmount": 5, "statIntervalMs": 10000, "timeWindow": 10 },
+  { "resource": "POST:http://merchant-service/internal/stock/try",
+    "grade": 1, "count": 0.5, "minRequestAmount": 5, "statIntervalMs": 10000, "timeWindow": 10 },
+  { "resource": "GET:http://user-service/internal/user/address/{addressId}",
+    "grade": 1, "count": 0.5, "minRequestAmount": 5, "statIntervalMs": 10000, "timeWindow": 10 }
+]

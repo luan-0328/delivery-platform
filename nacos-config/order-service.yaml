@@ -1,0 +1,11 @@
+# Nacos 配置中心：order-service（DELIVERY_GROUP / public），改完执行 nacos-config\publish.ps1，服务不用重启
+# 这里的值覆盖本地 application.yml 的同名配置；Nacos 上删掉某项就回到本地默认值
+#
+# 只放"改了立刻生效、不会和别的东西对不上"的参数。
+# 不要放 pay-timeout-minutes：支付截止时间会跟着变，但延迟队列的 TTL 是启动时定死的，两边会对不上
+delivery:
+  order:
+    # 固定配送费（元），下一笔订单就按新值算
+    delivery-fee: 3.00
+    # 骑手同时最多带几单，下一次抢单就按新值判断
+    rider-max-orders: 6

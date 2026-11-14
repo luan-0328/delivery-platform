@@ -1,0 +1,20 @@
+[
+  {
+    "apiName": "order_create",
+    "predicateItems": [
+      { "pattern": "/order-service/order/create", "matchStrategy": 0 }
+    ]
+  },
+  {
+    "apiName": "seckill_buy",
+    "predicateItems": [
+      { "pattern": "/order-service/seckill/[0-9]+/buy", "matchStrategy": 2 }
+    ]
+  },
+  {
+    "apiName": "dispatch_grab",
+    "predicateItems": [
+      { "pattern": "/dispatch-service/dispatch/grab/**", "matchStrategy": 1 }
+    ]
+  }
+]

@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.delivery</groupId>
+        <artifactId>delivery-platform</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>order-service</artifactId>
+    <packaging>jar</packaging>
+    <description>订单状态机、模拟支付、超时取消（订单状态的唯一写入方）</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.delivery</groupId>
+            <artifactId>common-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.delivery</groupId>
+            <artifactId>common-cloud</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.delivery</groupId>
+            <artifactId>common-mybatis</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.delivery</groupId>
+            <artifactId>common-redis</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.delivery</groupId>
+            <artifactId>common-mq</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.delivery</groupId>
+            <artifactId>order-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.delivery</groupId>
+            <artifactId>user-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.delivery</groupId>
+            <artifactId>merchant-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.delivery</groupId>
+            <artifactId>rider-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.delivery</groupId>
+            <artifactId>dispatch-api</artifactId>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>${project.artifactId}</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+</project>

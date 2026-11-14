@@ -1,0 +1,14 @@
+target/
+logs/
+*.log
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# 本地工具配置
+.claude/
+
+# 个人学习笔记，不进仓库
+docs/八股题.md
+docs/面试题.md

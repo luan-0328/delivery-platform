@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.delivery</groupId>
+        <artifactId>delivery-platform</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>merchant-service</artifactId>
+    <packaging>jar</packaging>
+    <description>商户、商品、库存、营业状态</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.delivery</groupId>
+            <artifactId>common-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.delivery</groupId>
+            <artifactId>common-cloud</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.delivery</groupId>
+            <artifactId>common-mybatis</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.delivery</groupId>
+            <artifactId>common-redis</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.delivery</groupId>
+            <artifactId>common-mq</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.delivery</groupId>
+            <artifactId>merchant-api</artifactId>
+        </dependency>
+        <!-- 预扣兜底任务要问 order-service 订单在不在（6.3.3） -->
+        <dependency>
+            <groupId>com.delivery</groupId>
+            <artifactId>order-api</artifactId>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>${project.artifactId}</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+</project>
