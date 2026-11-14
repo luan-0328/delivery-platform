@@ -12,3 +12,6 @@ logs/
 # 个人学习笔记，不进仓库
 docs/八股题.md
 docs/面试题.md
+
+# Seata 运行时残留
+**/sessionStore/

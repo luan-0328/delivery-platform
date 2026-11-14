@@ -139,7 +139,7 @@ flowchart TB
    ```bash
    mysql -uroot -p < sql/00_init_database.sql
    mysql -uroot -p < sql/02_schema.sql
-   # 再按编号依次执行 03 ~ 09
+   # 再按编号依次执行 03 ~ 08
    ```
 
 2. **启动 Nacos**（单机模式），并推送业务配置与 Sentinel 规则：
