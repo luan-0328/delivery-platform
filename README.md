@@ -127,7 +127,7 @@ flowchart TB
 ├── sql/                    建库建表与增量脚本（按编号执行）
 ├── nacos-config/           放在 Nacos 的业务配置 + 推送脚本
 ├── sentinel-rules/         Sentinel 规则 + 推送脚本
-└── docs/                   开发文档、接口文档
+└── docs/                   接口文档
 ```
 
 ## 本地运行
@@ -180,7 +180,6 @@ flowchart TB
 
 ## 文档
 
-- [开发文档](docs/开发文档.md)：架构、状态机、库存 / 消息 / 一致性设计、Sentinel 规则、踩坑记录
 - [接口文档](docs/接口文档.md)：全部对外接口与内部接口
 
 ## 已知限制与后续计划
