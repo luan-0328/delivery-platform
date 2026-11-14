@@ -11,28 +11,23 @@
 ## 架构
 
 ```mermaid
-flowchart LR
-    Web[delivery-web<br/>Vue 3 + Element Plus] --> GW[gateway-service<br/>JWT / 限流 / 身份透传]
+flowchart TB
+    Web["delivery-web（Vue 3）"] --> GW["gateway-service<br/>JWT · 限流 · 身份透传"]
     GW --> U[user-service]
     GW --> M[merchant-service]
     GW --> O[order-service]
     GW --> R[rider-service]
     GW --> D[dispatch-service]
-    O -- Feign --> U
-    O -- "Feign（库存 Try / Cancel）" --> M
-    O -- Feign --> R
-    D -- Feign --> O
-    D -- Feign --> R
-    M -. "Feign（在途单回查）" .-> O
-    O <-- RabbitMQ --> M
-    O <-- RabbitMQ --> D
-    subgraph 基础设施
-        Nacos[(Nacos<br/>注册 / 配置 / 规则)]
-        Redis[(Redis + Redisson)]
-        MQ[(RabbitMQ)]
-        DB[(MySQL × 5 库)]
-    end
+    O -- "Feign：库存 Try / Cancel" --> M
+    D -- "Feign：指派骑手" --> O
+    D -- "Feign：附近骑手" --> R
+    O -. "MQ：库存落库 / 回补" .-> M
+    M -. "MQ：缺货" .-> O
+    O -. "MQ：商户已接单" .-> D
+    D -. "MQ：派单失败" .-> O
 ```
+
+实线为同步调用（OpenFeign），虚线为异步消息（RabbitMQ）。基础设施：Nacos（注册 / 配置 / 规则）、MySQL（每服务一个库）、Redis + Redisson、RabbitMQ。
 
 - **每个服务独立数据库**，不跨库查询。
 - **订单状态只由 order-service 修改**，其他服务通过接口或消息驱动它。
