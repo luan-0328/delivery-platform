@@ -65,7 +65,7 @@ CREATE TABLE `t_goods` (
     `merchant_id` BIGINT NOT NULL COMMENT '商户ID',
     `name` VARCHAR(64) NOT NULL COMMENT '商品名',
     `price` DECIMAL(10,2) NOT NULL COMMENT '单价',
-    `stock` INT NOT NULL DEFAULT 0 COMMENT '库存',
+    `stock` INT NOT NULL DEFAULT 0 COMMENT '库存（由 Redis 预扣，MySQL 异步更新）',
     `status` TINYINT NOT NULL DEFAULT 1 COMMENT '状态：1上架 0下架',
     `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `update_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
@@ -77,14 +77,14 @@ CREATE TABLE `t_goods` (
 DROP TABLE IF EXISTS `t_stock_log`;
 CREATE TABLE `t_stock_log` (
     `id` BIGINT NOT NULL COMMENT '主键（雪花ID）',
-    `order_id` BIGINT NOT NULL COMMENT '订单ID',
+    `order_id` BIGINT NOT NULL COMMENT '订单ID；商户调库存时为调整流水 ID',
     `goods_id` BIGINT NOT NULL COMMENT '商品ID',
-    `change_num` INT NOT NULL COMMENT '变更数量：负数扣减 正数回补',
-    `type` TINYINT NOT NULL COMMENT '类型：1扣减 2回补',
+    `change_num` INT NOT NULL COMMENT '变更数量：负数扣减，正数回补或调增，0 表示库存未变',
+    `type` TINYINT NOT NULL COMMENT '类型：1扣减 2回补 3商户调整',
     `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (`id`),
     UNIQUE KEY uk_order_goods_type (order_id, goods_id, type)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '库存变更流水（回补幂等）';
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '库存变更流水（扣减、回补的幂等依据）';
 
 -- ==================== delivery_order ====================
 USE delivery_order;
@@ -175,16 +175,6 @@ CREATE TABLE `t_order_status_log` (
     KEY idx_order (order_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '订单状态流水';
 
-DROP TABLE IF EXISTS `t_mq_consume_log`;
-CREATE TABLE `t_mq_consume_log` (
-    `id` BIGINT NOT NULL COMMENT '主键（雪花ID）',
-    `message_id` VARCHAR(64) NOT NULL COMMENT '消息ID',
-    `consumer` VARCHAR(64) NOT NULL COMMENT '消费者标识，如 order-timeout',
-    `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    PRIMARY KEY (`id`),
-    UNIQUE KEY uk_msg_consumer (message_id, consumer)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = 'MQ 消费记录（消费幂等）';
-
 DROP TABLE IF EXISTS `t_local_message`;
 CREATE TABLE `t_local_message` (
     `id` BIGINT NOT NULL COMMENT '主键（雪花ID）',
@@ -220,16 +210,6 @@ CREATE TABLE `t_rider` (
     PRIMARY KEY (`id`),
     UNIQUE KEY uk_user (user_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '骑手';
-
-DROP TABLE IF EXISTS `t_mq_consume_log`;
-CREATE TABLE `t_mq_consume_log` (
-    `id` BIGINT NOT NULL COMMENT '主键（雪花ID）',
-    `message_id` VARCHAR(64) NOT NULL COMMENT '消息ID',
-    `consumer` VARCHAR(64) NOT NULL COMMENT '消费者标识，如 order-timeout',
-    `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    PRIMARY KEY (`id`),
-    UNIQUE KEY uk_msg_consumer (message_id, consumer)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = 'MQ 消费记录（消费幂等）';
 
 -- ==================== delivery_dispatch ====================
 USE delivery_dispatch;
@@ -272,16 +252,6 @@ CREATE TABLE `t_dispatch_notify` (
     UNIQUE KEY uk_task_rider_round (task_id, rider_id, round),
     KEY idx_rider (rider_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '派单推送记录';
-
-DROP TABLE IF EXISTS `t_mq_consume_log`;
-CREATE TABLE `t_mq_consume_log` (
-    `id` BIGINT NOT NULL COMMENT '主键（雪花ID）',
-    `message_id` VARCHAR(64) NOT NULL COMMENT '消息ID',
-    `consumer` VARCHAR(64) NOT NULL COMMENT '消费者标识，如 order-timeout',
-    `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    PRIMARY KEY (`id`),
-    UNIQUE KEY uk_msg_consumer (message_id, consumer)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = 'MQ 消费记录（消费幂等）';
 
 -- 派单的延迟消息也走本地消息表（接口文档 5.0）
 DROP TABLE IF EXISTS `t_local_message`;

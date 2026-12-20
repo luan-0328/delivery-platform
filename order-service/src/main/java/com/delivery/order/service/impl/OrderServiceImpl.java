@@ -106,7 +106,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
      * 这个方法本身<b>没有</b>事务注解：事务在 {@link OrderCreateTxService#createInTx} 里，只包住写本库的几步。
      * 这里负责事务前后的事：防重复提交、远程校验、库存预扣。
      * <p>
-     * 库存预扣是 TCC，order-service 是协调者，库存数据只归 merchant-service（开发文档 11.5、13）：
+     * 库存预扣是 TCC，order-service 是协调者，库存数据只归 merchant-service：
      * <pre>
      * 远程调用（事务外）：地址、商户、Try 预扣（6.2.3）
      *   → 本地短事务建单（里面写落库扣减消息，它就是 Confirm，提交后才发出）
@@ -822,7 +822,6 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
      * <p>
      * <b>幂等不需要消费记录表</b>：条件更新 {@code WHERE status = 10} 本身就是幂等的——
      * 同一条消息来第二次时订单已经是 90，更新不到，直接返回。用户已经支付（20）或已经取消（90）也一样。
-     * 只有业务操作本身不幂等时（比如"余额 +10"），才需要 t_mq_consume_log 记住"这条消息处理过了"。
      */
     @Override
     @Transactional(rollbackFor = Exception.class)

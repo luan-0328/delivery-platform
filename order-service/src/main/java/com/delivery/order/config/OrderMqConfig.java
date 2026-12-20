@@ -13,11 +13,11 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * order-service 的 MQ 拓扑（开发文档 12.1、12.3）
+ * order-service 的 MQ 拓扑
  * <pre>
  * 下单 → order.delay.exchange ─order.delay→ order.delay.queue（TTL，无消费者）
  *      → 过期 → order.dlx.exchange ─order.timeout→ order.timeout.queue（本服务消费：超时取消）
- * 状态变更 → order.event.exchange（topic）：order.accepted / order.status.changed，由消费方绑定
+ * 商户接单 → order.event.exchange（topic）：order.accepted，由调度服务消费
  * 派单失败 → dispatch.event.exchange ─dispatch.failed→ order.dispatch.failed.queue（本服务消费：取消并退款）
  * 缺货     → merchant.event.exchange ─merchant.stock.shortage→ order.stock.shortage.queue（本服务消费：取消并退款）
  * 下单     → order.event.exchange ─order.stock.deduct→ merchant 落库扣减；取消 → order.stock.restore → merchant 回补

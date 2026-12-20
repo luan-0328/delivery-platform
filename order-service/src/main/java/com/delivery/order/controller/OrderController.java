@@ -129,7 +129,7 @@ public class OrderController {
 
     /**
      * 3.7 商户接单，无请求体
-     * <p>不是自己店的 → 30003；条件更新 20 → 30；提交后发 order.accepted（派单）和 order.status.changed
+     * <p>不是自己店的 → 30003；条件更新 20 → 30；提交后发 order.accepted（派单）
      */
     @Operation(summary = "商户接单")
     @RequireRole(UserRole.MERCHANT)

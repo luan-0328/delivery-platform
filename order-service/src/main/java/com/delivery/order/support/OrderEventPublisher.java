@@ -16,16 +16,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.time.Duration;
 import java.time.Instant;
 
-/**
- * 订单的所有对外消息，以及状态变化后要做的事（接口文档 3.0"每次状态变化都要做的 4 件事"的第 3、4 步）。
- * <p>
- * <b>所有消息都走本地消息表</b>（{@link LocalMessageSender}），和订单数据在同一个事务里写入，提交后发出，发不出去定时重发：
- * <ul>
- *     <li>order.accepted 丢了：订单永远停在"待骑手接单"，没人派单；</li>
- *     <li>支付超时消息丢了：未支付的订单永远不会被取消，库存一直被占着。</li>
- * </ul>
- * 这几种都不能接受，所以不用"提交后直接发"。
- */
+/** 在订单事务中登记外发消息，并在订单状态提交后清理详情缓存。 */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -43,16 +34,7 @@ public class OrderEventPublisher {
     /** @EnableScheduling 后 Spring Boot 自动提供的线程池调度器，用来延迟执行第二次删除，不阻塞当前请求 */
     private final TaskScheduler taskScheduler;
 
-    /**
-     * 状态变化后要做的事。<b>必须在 @Transactional 方法里调用</b>（所有改状态的方法都是）。
-     * <p>
-     * 目前只做一件事：事务提交后延迟双删详情缓存。
-     * <p>
-     * 以前这里还会广播 order.status.changed，给 rider-service 维护骑手"空闲 / 配送中"。
-     * 改成多单模式后，骑手手上有几单直接从订单表数，rider-service 不再订阅，这条广播暂时没有任何订阅方，所以先不发：
-     * 没人订阅还发的话，消息路由不到队列会被退回，本地消息表会一直重试直到标为失败。
-     * 以后有订阅方（比如通知服务）时，在这里用 localMessageSender.save(...) 发 OrderStatusChangedMsg（7.3）即可。
-     */
+    /** 订单状态提交后立即删除详情缓存，1 秒后再删一次。 */
     public void statusChanged(Long orderId) {
         afterCommit(() -> evictDetailCacheTwice(orderId));
     }
