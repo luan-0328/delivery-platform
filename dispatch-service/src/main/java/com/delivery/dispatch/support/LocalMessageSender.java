@@ -17,20 +17,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-/**
- * 可靠消息发送（本地消息表 / Outbox 模式，接口文档 5.0"延迟消息怎么发"）
- * <p>
- * 和 order-service 的 support/LocalMessageSender 是同一份代码（复制过来改了包名）。
- * 两个服务的库是分开的，各自有一张 t_local_message。以后可以把它抽到一个公共模块里。
- * <pre>
- * 业务事务里：  更新订单 + {@link #save} 插一条待发送消息       ← 同一个本地事务，要么都成功要么都没有
- * 事务提交后：  立即发一次 MQ（{@link #trySend}）
- *              Broker 确认收到、并且路由到了队列 → 标为已发送
- *              没确认 / 路由不到队列 / 发送抛异常 → 保持待发送
- * 定时任务：    {@link LocalMessageRetryJob} 每 10 秒扫一次到期的待发送消息，重发；超过次数标为失败，人工处理
- * </pre>
- * 消息可能发多次（比如 Broker 确认丢了又重发），所以<b>消费端必须幂等</b>。
- */
+/** 将待发送消息与派单任务一同写入本地事务，提交后投递，失败由重试任务接手。 */
 @Slf4j
 @Component
 @RequiredArgsConstructor

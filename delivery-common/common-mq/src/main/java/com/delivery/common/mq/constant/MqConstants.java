@@ -1,7 +1,7 @@
 package com.delivery.common.mq.constant;
 
 /**
- * RabbitMQ 交换机、队列、路由键（开发文档 12.1）
+ * RabbitMQ 交换机、队列、路由键
  * <p>
  * 队列由消费方声明（各服务 config 包下的 XxxMqConfig），生产方只需要交换机 + 路由键。
  */
@@ -28,8 +28,6 @@ public final class MqConstants {
     public static final String ORDER_EVENT_EXCHANGE = "order.event.exchange";
     /** 商户接单 → 派单 */
     public static final String ORDER_ACCEPTED_KEY = "order.accepted";
-    /** 订单状态变更广播（多单模式下暂时没有订阅方，order-service 暂不发送，接口文档 7.3） */
-    public static final String ORDER_STATUS_CHANGED_KEY = "order.status.changed";
 
     /** dispatch-service 消费：商户已接单，开始派单 */
     public static final String DISPATCH_ORDER_ACCEPTED_QUEUE = "dispatch.order.accepted.queue";
